@@ -8,9 +8,9 @@ SFX_Cry38_Ch4::
 	squarenote 4, 15, 8, 1472
 	squarenote 9, 12, 8, 1168
 	squarenote 9, 12, 8, 1152
-;	soundinput $fe
+	pitchenvelope 15, -6
 	squarenote 15, 12, 3, 1168
-;	soundinput $88
+	pitchenvelope 8, 8
 	endchannel
 
 SFX_Cry38_Ch5::

@@ -1,4 +1,7 @@
+; chinchou
 ; lanturn
+; swinub
+; houndour
 SFX_Cry29_Ch4::
 	dutycycle $2
 	squarenote 9, 2, 15, 1623
@@ -27,5 +30,5 @@ SFX_Cry29_Ch5::
 
 SFX_Cry29_Ch7::
 	noisenote 9, 3, 15, $52
-	noisenote 1, 9, 3, $4f
+	noisenote 15, 9, 3, $4f
 	endchannel

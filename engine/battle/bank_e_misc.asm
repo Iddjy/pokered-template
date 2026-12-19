@@ -150,6 +150,24 @@ _AnyPartyAlive:
 	ret
 
 ; moved out of bank F
+_AnyEnemyPokemonAliveCheck:
+	ld a, [wEnemyPartyCount]
+	ld b, a
+	xor a
+	ld hl, wEnemyMon1HP
+	ld de, wEnemyMon2 - wEnemyMon1
+.nextPokemon
+	or [hl]
+	inc hl
+	or [hl]
+	dec hl
+	add hl, de
+	dec b
+	jr nz, .nextPokemon
+	and a
+	ret
+
+; moved out of bank F
 _HasMonFainted:
 	ld a, [wWhichPokemon]
 	ld hl, wPartyMon1HP

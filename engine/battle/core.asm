@@ -1238,21 +1238,7 @@ EndLowHealthAlarm:
 	ret
 
 AnyEnemyPokemonAliveCheck:
-	ld a, [wEnemyPartyCount]
-	ld b, a
-	xor a
-	ld hl, wEnemyMon1HP
-	ld de, wEnemyMon2 - wEnemyMon1
-.nextPokemon
-	or [hl]
-	inc hl
-	or [hl]
-	dec hl
-	add hl, de
-	dec b
-	jr nz, .nextPokemon
-	and a
-	ret
+	jpab _AnyEnemyPokemonAliveCheck
 
 ; stores whether enemy ran in Z flag
 ReplaceFaintedEnemyMon:
@@ -3566,6 +3552,10 @@ handleIfPlayerMoveMissed:
 	ld a, [wMoveMissed]
 	and a
 	jr z, getPlayerAnimationType
+	xor a									; IDDJY zero the damage if move missed to avoid Counter moves working on a missed move
+	ld hl, wDamage
+	ld [hli], a
+	ld [hl], a
 	ld a, [wPlayerMoveEffect]
 	sub EXPLODE_EFFECT
 	jr z, playPlayerMoveAnimation ; don't play any animation if the move missed, unless it was EXPLODE_EFFECT
@@ -5917,6 +5907,10 @@ handleIfEnemyMoveMissed:
 	ld a, [wMoveMissed]
 	and a
 	jr z, .moveDidNotMiss
+	xor a									; IDDJY zero the damage if move missed to avoid Counter moves working on a missed move
+	ld hl, wDamage
+	ld [hli], a
+	ld [hl], a
 	ld a, [wEnemyMoveEffect]
 	cp EXPLODE_EFFECT
 	jr z, handleExplosionMiss
