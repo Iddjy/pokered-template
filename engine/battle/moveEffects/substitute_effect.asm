@@ -187,6 +187,7 @@ BlockedEffects:
 	db SPECIAL_DEFENSE_DOWN_SIDE_EFFECT
 	db CONFUSION_SIDE_EFFECT
 	db TRI_ATTACK_EFFECT
+	db $FF
 
 ; moved from core.asm
 SubstituteTookDamageText:
