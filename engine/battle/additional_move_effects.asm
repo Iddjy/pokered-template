@@ -695,6 +695,8 @@ _EjectSideEffectHandler:
 TrappingEffect:
 	call CheckTargetSubstitute_Bis	; call the local function
 	jr nz, .fail					; can't trap a target that is behind a substitute
+	callab CheckIfTargetIsThere
+	jr z, .fail
 	ld hl, wEnemyBattleStatus3
 	ld bc, wEnemyMonType
 	ld de, wEnemyBattleStatus1
