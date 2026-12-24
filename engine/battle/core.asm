@@ -1132,9 +1132,7 @@ FaintEnemyPokemon:
 	ld a, [wEnemyMonSpecies + 1]		; to handle 2 bytes species ID
 	ld c, a								; to handle 2 bytes species ID
 	call PlayCry						; play the enemy pokemon's cry when it faints
-	coord hl, 12, 5
-	coord de, 12, 6
-	call SlideDownFaintedMonPic
+	callab _SlideDownFaintedEnemyMonPic
 	coord hl, 0, 0
 	lb bc, 4, 11
 	call ClearScreenArea
@@ -1390,9 +1388,7 @@ RemoveFaintedPlayerMon:
 	coord hl, 9, 7
 	lb bc, 5, 11
 	call ClearScreenArea
-	coord hl, 1, 10
-	coord de, 1, 11
-	call SlideDownFaintedMonPic
+	callab _SlideDownFaintedPlayerMonPic
 	ld a, $1
 	ld [wBattleResult], a
 	ld a, [wBattleMonSpecies]		; to handle 2 bytes species ID
@@ -1554,57 +1550,6 @@ LinkBattleLostText:
 ; add this for the Battle Facility
 HandleBattleFacilityDefeat:
 	jpab _HandleBattleFacilityDefeat
-
-; slides pic of fainted mon downwards until it disappears
-; bug: when this is called, [H_AUTOBGTRANSFERENABLED] is non-zero, so there is screen tearing
-SlideDownFaintedMonPic:
-	ld a, [wd730]
-	push af
-	set 6, a
-	ld [wd730], a
-	ld b, 7 ; number of times to slide
-.slideStepLoop ; each iteration, the mon is slid down one row
-	push bc
-	push de
-	push hl
-	ld b, 6 ; number of rows
-.rowLoop
-	push bc
-	push hl
-	push de
-	ld bc, $7
-	call CopyData
-	pop de
-	pop hl
-	ld bc, -SCREEN_WIDTH
-	add hl, bc
-	push hl
-	ld h, d
-	ld l, e
-	add hl, bc
-	ld d, h
-	ld e, l
-	pop hl
-	pop bc
-	dec b
-	jr nz, .rowLoop
-	ld bc, SCREEN_WIDTH
-	add hl, bc
-	ld de, SevenSpacesText
-	call PlaceString
-	ld c, 2
-	call DelayFrames
-	pop hl
-	pop de
-	pop bc
-	dec b
-	jr nz, .slideStepLoop
-	pop af
-	ld [wd730], a
-	ret
-
-SevenSpacesText:
-	db "       @"
 
 ; slides the player or enemy trainer off screen
 ; a is the number of tiles to slide it horizontally (always 9 for the player trainer or 8 for the enemy trainer)
@@ -4142,7 +4087,7 @@ HandleSelfConfusionDamage:
 	ld [hli], a						; replaced ld [hl] with ld [hli]
 	inc hl							; skip accuracy
 	inc hl							; skip PP
-	ld [hl], (PRIORITY_NORMAL << 4)|(NOT_SOUND_BASED << 3)|(CONTACT << 2)|(CATEGORY_STATUS)	; set wPlayerMoveExtra so that the pseudo move has normal priority and is considered a status move so that Counter or Mirror Coat can't counter it and that physical stats get used to calculate damage
+	ld [hl], (PRIORITY_NORMAL << 4)|(NOT_SOUND_BASED << 3)|(CONTACT << 2)|(CATEGORY_CONFUSION)	; set wPlayerMoveExtra so that the pseudo move has normal priority, does physical damage, can't be countered by Counter or Mirror Coat, and uses the enemy's Reflect if any
 	call GetDamageVarsForPlayerAttack
 	call CalculateDamage ; ignores AdjustDamageForMoveType (type-less damage), RandomizeDamage,
 	                     ; and MoveHitTest (always hits)
@@ -4547,16 +4492,25 @@ GetDamageVarsForPlayerAttack:
 	and a
 	ld d, a 					; d = move power
 	ret z 						; return if move power is zero
-	ld a, [wPlayerMoveExtra]	; add this part to distinguish between physical and special moves based on move properties instead of type
-	bit IS_SPECIAL_MOVE, a		; add this part to distinguish between physical and special moves based on move properties instead of type
-	jr nz, .specialAttack		; add this part to distinguish between physical and special moves based on move properties instead of type
+	ld a, [wPlayerMoveExtra]
+	and %00000011				; mask out all bits except category bits
+	cp CATEGORY_CONFUSION		; check if it is confusion self-damage
+	jr z, .physicalAttack		; if it is, do physical damage
+	bit IS_SPECIAL_MOVE, a
+	jr nz, .specialAttack
 .physicalAttack
 	ld bc, wEnemyMonDefense			; opponent defense
 	ld hl, wBattleMonAttack			; attack pointer
 	ld a, [hli]
 	ld l, [hl]
 	ld h, a      					; *HL = attacker attack
-	ld a, [wEnemyReflectCounter]	; check the counter instead of the flag
+	ld a, [wPlayerMoveExtra]
+	and %00000011					; mask out all bits except category bits
+	cp CATEGORY_CONFUSION			; check if it is confusion self-damage
+	ld a, [wPlayerReflectCounter]	; use player's reflect counter if it is
+	jr z, .gotCounter
+	ld a, [wEnemyReflectCounter]	; else use enemy's reflect counter
+.gotCounter
 	and a							; if counter is not zero, double enemy's defense
 	jr z, .physicalAttackCritCheck
 ; if the enemy has used Reflect, halve the player's attack
@@ -4680,16 +4634,25 @@ GetDamageVarsForEnemyAttack:
 	ld d, a 				; d = move power
 	and a
 	ret z 					; return if move power is zero
-	ld a, [wEnemyMoveExtra]	; add this part to distinguish between physical and special moves based on move properties instead of type
-	bit IS_SPECIAL_MOVE, a	; add this part to distinguish between physical and special moves based on move properties instead of type
-	jr nz, .specialAttack	; add this part to distinguish between physical and special moves based on move properties instead of type
+	ld a, [wEnemyMoveExtra]
+	and %00000011				; mask out all bits except category bits
+	cp CATEGORY_CONFUSION		; check if it is confusion self-damage
+	jr z, .physicalAttack		; if it is, do physical damage
+	bit IS_SPECIAL_MOVE, a
+	jr nz, .specialAttack
 .physicalAttack
 	ld bc, wBattleMonDefense
 	ld hl, wEnemyMonAttack
 	ld a, [hli]
 	ld l, [hl]
 	ld h, a							; hl now holds enemy attack
-	ld a, [wPlayerReflectCounter]	; check the counter instead of the flag
+	ld a, [wEnemyMoveExtra]
+	and %00000011					; mask out all bits except category bits
+	cp CATEGORY_CONFUSION			; check if it is confusion self-damage
+	ld a, [wEnemyReflectCounter]	; use enemy's reflect counter if it is
+	jr z, .gotCounter
+	ld a, [wPlayerReflectCounter]	; else use player's reflect counter
+.gotCounter
 	and a							; if the counter is not zero, halve the enemy's attack
 	jr z, .physicalAttackCritCheck
 	srl h							; halve enemy attack instead of doubling player defense
@@ -6187,7 +6150,7 @@ CheckEnemyStatusConditions:
 	ld [hli], a						; replaced ld [hl] with ld [hli]
 	inc hl							; skip accuracy
 	inc hl							; skip PP
-	ld [hl], (PRIORITY_NORMAL << 4)|(NOT_SOUND_BASED << 3)|(CONTACT << 2)|(CATEGORY_STATUS)	; set wEnemyMoveExtra so that the pseudo move has normal priority and is considered a status move so that Counter or Mirror Coat can't counter it and that physical stats get used to calculate damage
+	ld [hl], (PRIORITY_NORMAL << 4)|(NOT_SOUND_BASED << 3)|(CONTACT << 2)|(CATEGORY_CONFUSION)	; set wEnemyMoveExtra so that the pseudo move has normal priority and is considered a status move so that Counter or Mirror Coat can't counter it and that physical stats get used to calculate damage
 	call GetDamageVarsForEnemyAttack
 	call CalculateDamage
 	pop af

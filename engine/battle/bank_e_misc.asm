@@ -219,3 +219,62 @@ _CheckPlayerSwitchAllowed:
 	ld hl, wPlayerBattleStatus3
 	bit TRAPPED, [hl]				; check if pokemon is under the effect of Mean Look
 	ret
+
+; FSAN moved out of bank F
+_SlideDownFaintedPlayerMonPic:
+	coord hl, 1, 10
+	coord de, 1, 11
+	jr _SlideDownFaintedMonPic
+_SlideDownFaintedEnemyMonPic:
+	coord hl, 12, 5
+	coord de, 12, 6
+; slides pic of fainted mon downwards until it disappears
+; bug: when this is called, [H_AUTOBGTRANSFERENABLED] is non-zero, so there is screen tearing
+_SlideDownFaintedMonPic:
+	ld a, [wd730]
+	push af
+	set 6, a
+	ld [wd730], a
+	ld b, 7 ; number of times to slide
+.slideStepLoop ; each iteration, the mon is slid down one row
+	push bc
+	push de
+	push hl
+	ld b, 6 ; number of rows
+.rowLoop
+	push bc
+	push hl
+	push de
+	ld bc, $7
+	call CopyData
+	pop de
+	pop hl
+	ld bc, -SCREEN_WIDTH
+	add hl, bc
+	push hl
+	ld h, d
+	ld l, e
+	add hl, bc
+	ld d, h
+	ld e, l
+	pop hl
+	pop bc
+	dec b
+	jr nz, .rowLoop
+	ld bc, SCREEN_WIDTH
+	add hl, bc
+	ld de, SevenSpacesText
+	call PlaceString
+	ld c, 2
+	call DelayFrames
+	pop hl
+	pop de
+	pop bc
+	dec b
+	jr nz, .slideStepLoop
+	pop af
+	ld [wd730], a
+	ret
+
+SevenSpacesText:
+	db "       @"
